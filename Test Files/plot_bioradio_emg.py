@@ -157,7 +157,7 @@ def plot_recording(data_path: Path, header_path: Path) -> Path:
     axes[2].set_title(f"Smoothed activity (moving RMS, {RMS_WINDOW_SECONDS * 1000:.0f} ms window)")
     axes[2].set_xlabel("Time (seconds)")
     axes[2].set_ylabel("RMS amplitude")
-    axes[2].legend(loc="upper right")
+    axes[2].legend(loc="upper left")
     axes[2].grid(True, alpha=0.25)
 
     fig.tight_layout(rect=(0, 0, 1, 0.93))
