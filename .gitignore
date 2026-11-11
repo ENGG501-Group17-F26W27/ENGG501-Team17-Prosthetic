@@ -1,8 +1,10 @@
 .venv/
 venv/
 env/
-
+figures/
+data/models/
+*.joblib
+*.egg-info/
 __pycache__/
 *.py[cod]
-
 .DS_Store
