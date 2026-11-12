@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-import numpy as np
+import numpy as np 
 
 from prosthetic.config import EMG_ORDER
 from prosthetic.delsys_csv import emg_matrix, load_trigno_csv
@@ -66,6 +66,11 @@ for i, (s, e, lab) in enumerate(segs):
         a.axvspan(s, e, color="tab:orange", alpha=0.2)
     ax[2].text((s + e) / 2, 1.35, str(i + 1), ha="center", fontsize=8)
 ax[2].set_xlabel("time (s)")
+from matplotlib.ticker import MultipleLocator
+ax[2].xaxis.set_major_locator(MultipleLocator(1))
+ax[2].xaxis.set_minor_locator(MultipleLocator(0.1))
+for a in ax:
+    a.grid(True, which="both", alpha=0.3)
 Path("figures").mkdir(exist_ok=True)
 fig.tight_layout(); fig.savefig(f"figures/{Path(args.csv).stem}_bursts.png", dpi=130)
 plt.show()
