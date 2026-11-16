@@ -32,6 +32,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("trials", nargs="*", default=["Trial_2", "Trial_3"])
 ap.add_argument("--keep-posture", action="store_true", help="keep rest_perpendicular / rest_pronated apart")
 ap.add_argument("--merge-wrist", action="store_true", help="merge left with down and right with up")
+ap.add_argument("--cross-trial", action="store_true",
+                help="also train on each trial and test on each other trial (shared classes only)")
 ap.add_argument("--no-show", action="store_true")
 args = ap.parse_args()
 if args.no_show:
@@ -94,6 +96,27 @@ if len(data) > 1:
     y = np.concatenate([d[1] for d in data.values()])
     g = np.concatenate([d[2] for d in data.values()])
     results["pooled"] = evaluate(" + ".join(data) + " pooled", F, y, g)
+
+if args.cross_trial and len(data) > 1:
+    for tr, (Ftr, ytr, _) in data.items():
+        for te, (Fte, yte, _) in data.items():
+            if tr == te:
+                continue
+            shared = sorted(set(ytr) & set(yte))
+            mtr, mte = np.isin(ytr, shared), np.isin(yte, shared)
+            print(f"\n=== train {tr} -> test {te}: {len(shared)} shared classes, "
+                  f"{mtr.sum()} train / {mte.sum()} test windows")
+            best = None
+            for name, m in models().items():
+                pred = m.fit(Ftr[mtr], ytr[mtr]).predict(Fte[mte])
+                ba = balanced_accuracy_score(yte[mte], pred)
+                print(f"  {name}: accuracy {accuracy_score(yte[mte], pred):.3f} | balanced accuracy {ba:.3f}")
+                if best is None or ba > best[1]:
+                    best = (name, ba, pred)
+            cm = pd.crosstab(pd.Series(yte[mte], name="true"), pd.Series(best[2], name="pred"))
+            print(f"  confusion matrix for {best[0]}:")
+            print("  " + cm.to_string().replace("\n", "\n  "))
+            results[f"{tr}_to_{te}"] = (best, cm)
 
 Path("figures").mkdir(exist_ok=True)
 for key, ((name, ba, _), cm) in results.items():
