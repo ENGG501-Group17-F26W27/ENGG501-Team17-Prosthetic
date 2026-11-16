@@ -14,19 +14,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
-from prosthetic.delsys_csv import emg_all, load_trigno_csv
-from prosthetic.features import (N_FEATURES, channel_scale, preprocess, sliding_windows,
-                                 window_features)
-from prosthetic.labeling import read_labels
-
-WIN_MS, STEP_MS = 150, 25
-# Gyro-only movements: their EMG looks like rest, so they are left out by default
-DROP = {"supinate/pronate", "pronate"}
-REST = {"rest_perpendicular": "rest", "rest_pronated": "rest"}
-# Left/right (hand perpendicular) and down/up (hand pronated) are the same wrist flexion and
-# extension in two forearm postures, and they use the same muscle groups.
-WRIST = {"wrist_left": "wrist_left_or_down", "wrist_down": "wrist_left_or_down",
-         "wrist_right": "wrist_right_or_up", "wrist_up": "wrist_right_or_up"}
+from prosthetic.dataset import trial_windows
 
 ap = argparse.ArgumentParser()
 ap.add_argument("trials", nargs="*", default=["Trial_2", "Trial_3"])
@@ -38,23 +26,6 @@ ap.add_argument("--no-show", action="store_true")
 args = ap.parse_args()
 if args.no_show:
     matplotlib.use("Agg")
-
-
-def trial_windows(stem, group_offset):
-    rec = load_trigno_csv(f"data/raw/{stem}.csv")
-    X, fs, names = emg_all(rec)
-    X = preprocess(X, fs)
-    Xn = X / channel_scale(X)       # per-trial gain normalisation
-    relabel = {**({} if args.keep_posture else REST), **(WRIST if args.merge_wrist else {})}
-    segs = [(s, e, relabel.get(l, l))
-            for s, e, l in read_labels(f"data/labels/{stem}_labels.csv") if l not in DROP]
-    lab = np.full(len(X), "", dtype=object); grp = np.full(len(X), -1)
-    for g, (s, e, l) in enumerate(segs):
-        lab[int(s * fs): int(e * fs)] = l
-        grp[int(s * fs): int(e * fs)] = group_offset + g
-    w, starts, win = sliding_windows(Xn, fs, WIN_MS, STEP_MS)
-    ok = (grp[starts] >= 0) & (grp[starts] == grp[starts + win - 1])  # window inside one segment
-    return window_features(w[ok]), lab[starts[ok]].astype(str), grp[starts[ok]], names
 
 
 def models():
@@ -84,7 +55,7 @@ def evaluate(title, F, y, groups):
 
 data, offset = {}, 0
 for stem in args.trials:
-    F, y, g, names = trial_windows(stem, offset)
+    F, y, g, names = trial_windows(stem, offset, args.keep_posture, args.merge_wrist)
     offset = g.max() + 1
     data[stem] = (F, y, g)
 
