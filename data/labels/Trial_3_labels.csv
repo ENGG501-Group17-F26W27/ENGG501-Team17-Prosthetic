@@ -1,0 +1,16 @@
+start_s,end_s,label
+3.690,4.192,grasp
+4.830,5.478,grasp
+5.868,6.389,grasp
+6.993,7.464,grasp
+8.075,8.813,grasp
+9.181,9.610,grasp
+13.696,14.337,fist
+14.771,15.309,fist
+15.910,16.452,fist
+16.966,17.720,fist
+18.123,18.649,fist
+19.273,19.688,fist
+23.366,32.039,wrist_left/wrist_right
+37.358,45.512,wrist_down/wrist_up
+48.566,56.680,supinate/pronate

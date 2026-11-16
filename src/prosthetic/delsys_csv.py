@@ -67,3 +67,20 @@ def emg_matrix(rec: Recording, order, fs_out=None):
         cols.append(s.x if ratio == 1 else resample_poly(s.x, ratio.numerator, ratio.denominator))
     n = min(len(c) for c in cols)
     return np.column_stack([c[:n] for c in cols]), fs_out
+
+def emg_all(rec: Recording, fs_out=None):
+    """Stack every EMG channel of every sensor (Quattros have EMG 1..4) at one rate.
+
+    Returns (X, fs, names) with X shaped (n_samples, n_channels) and names like "9:EMG 3".
+    Defaults to the slowest EMG rate (Quattro, ~963 Hz) so nothing is upsampled.
+    """
+    keys = [(sid, k) for sid in sorted(rec.sensors) for k in sorted(rec.sensors[sid])
+            if k.startswith("EMG")]
+    sigs = [rec.sensors[sid][k] for sid, k in keys]
+    fs_out = fs_out or min(s.fs for s in sigs)
+    cols = []
+    for s in sigs:
+        ratio = Fraction(fs_out / s.fs).limit_denominator(100)
+        cols.append(s.x if ratio == 1 else resample_poly(s.x, ratio.numerator, ratio.denominator))
+    n = min(len(c) for c in cols)
+    return np.column_stack([c[:n] for c in cols]), fs_out, [f"{sid}:{k}" for sid, k in keys]
