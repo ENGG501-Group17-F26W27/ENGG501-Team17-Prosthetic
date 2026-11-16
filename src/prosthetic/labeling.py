@@ -3,6 +3,7 @@ import csv
 
 import numpy as np
 from scipy.ndimage import uniform_filter1d
+from scipy.signal import find_peaks
 
 
 def _alternate(a, b, n):
@@ -78,14 +79,51 @@ def detect_blocks(bursts, min_rest_s=2.0):
     return blocks
 
 
-def label_by_blocks(bursts, block_protocol, min_rest_s=2.0, min_block_bursts=2):
+def split_alternating(X, fs, start_s, end_s, labels, min_sep_s=0.35, smooth_s=0.15):
+    """Split a back-and-forth block (e.g. wrist left/right) into single movements.
+
+    The two directions use opposite muscle groups, so inside the block the main
+    principal component of the channel envelopes swings positive for one direction
+    and negative for the other. Each swing becomes one movement. The direction that
+    fires first is given labels[0]; every later movement is labelled by its sign
+    (its muscle group), not just by alternation, so one missed movement does not
+    shift the rest. Returns (segments, channel_weights).
+    """
+    i0, i1 = max(0, int(start_s * fs)), min(len(X), int(end_s * fs))
+    env = np.sqrt(uniform_filter1d(X[i0:i1] ** 2, max(1, int(fs * 0.1)), axis=0))
+    env = env / np.maximum(np.percentile(env, 95, axis=0), 1e-12)
+    env = env - env.mean(axis=0)
+    w = np.linalg.svd(env, full_matrices=False)[2][0]
+    score = uniform_filter1d(env @ w, max(1, int(fs * smooth_s)))
+    prom = 0.25 * np.percentile(np.abs(score), 99)
+    dist = max(1, int(fs * min_sep_s))
+    peaks = sorted([(p, 1) for p in find_peaks(score, prominence=prom, distance=dist)[0]]
+                   + [(p, -1) for p in find_peaks(-score, prominence=prom, distance=dist)[0]])
+    if not peaks:
+        return [], w
+    first_sign = peaks[0][1]
+    segs = []
+    for p, sign in peaks:
+        lim = 0.3 * abs(score[p])
+        a = p
+        while a > 0 and sign * score[a - 1] > lim:
+            a -= 1
+        b = p
+        while b < len(score) - 1 and sign * score[b + 1] > lim:
+            b += 1
+        lab = labels[0] if sign == first_sign else labels[1]
+        segs.append(((i0 + a) / fs, (i0 + b) / fs, lab))
+    return segs, w
+
+
+def label_by_blocks(bursts, block_protocol, min_rest_s=2.0, min_block_bursts=2, X=None, fs=None):
     """Label bursts block by block.
 
     Blocks with fewer than min_block_bursts bursts are dropped as stray movements.
     If a block's burst count matches the protocol, each burst gets its own label
     (alternating where the block has two). Otherwise the whole block is one segment
-    labelled with the joined block name, e.g. "wrist_left/wrist_right", so it can still
-    be used as a coarse class. Returns (segments, report) with report lines per block.
+    labelled with the joined block name, e.g. "wrist_left/wrist_right". If X and fs are
+    given, two-direction blocks are instead split with split_alternating. Returns (segments, report) with report lines per block.
     """
     blocks = [b for b in detect_blocks(bursts, min_rest_s) if len(b) >= min_block_bursts]
     segs, report = [], []
@@ -97,6 +135,11 @@ def label_by_blocks(bursts, block_protocol, min_rest_s=2.0, min_block_bursts=2):
         if len(b) == reps:
             segs += [(s, e, labels[i % len(labels)]) for i, (s, e) in enumerate(b)]
             report.append(f"{name:<28} {b[0][0]:6.1f}-{b[-1][1]:6.1f} s  {len(b)}/{reps} bursts, labelled each")
+        elif X is not None and len(labels) == 2:
+            split, _ = split_alternating(X, fs, b[0][0] - 0.3, b[-1][1] + 0.3, labels)
+            segs += split
+            report.append(f"{name:<28} {b[0][0]:6.1f}-{b[-1][1]:6.1f} s  {len(b)}/{reps} bursts, "
+                          f"split by muscle group into {len(split)}/{reps} movements")
         else:
             segs.append((b[0][0], b[-1][1], name))
             report.append(f"{name:<28} {b[0][0]:6.1f}-{b[-1][1]:6.1f} s  {len(b)}/{reps} bursts, labelled as one block")

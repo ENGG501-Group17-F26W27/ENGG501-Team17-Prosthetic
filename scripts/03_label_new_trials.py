@@ -31,7 +31,7 @@ X, fs, names = emg_all(rec)
 X = preprocess(X, fs)
 act = activity_level(X, fs)
 bursts = detect_bursts(act, fs, args.thr, args.min_len, args.min_gap)
-segs, report = label_by_blocks(bursts, PROTOCOLS[stem], args.min_rest)
+segs, report = label_by_blocks(bursts, PROTOCOLS[stem], args.min_rest, X=X, fs=fs)
 
 # Rotation (pronate / supinate) blocks come from the gyro, after the last EMG block
 rot = [r for r in rotation_blocks(rec) if r[1] - r[0] > 0.3]
@@ -66,7 +66,7 @@ ax[2].set_ylabel("activity level"); ax[2].set_xlabel("time (s)")
 for s, e, lab in segs:
     for a in ax:
         a.axvspan(s, e, color="tab:orange", alpha=0.2)
-    ax[2].text((s + e) / 2, 1.3, lab.split("/")[0].replace("_", " "), ha="center", fontsize=6, rotation=60)
+    ax[2].text((s + e) / 2, 1.3, lab.replace("wrist_", "").replace("_", " "), ha="center", fontsize=6, rotation=60)
 for a in ax:
     a.grid(True, alpha=0.3)
 Path("figures").mkdir(exist_ok=True)
