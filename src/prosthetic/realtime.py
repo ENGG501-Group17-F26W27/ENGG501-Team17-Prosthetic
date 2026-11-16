@@ -12,13 +12,22 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
 from .config import MAINS_HZ
-from .dataset import STEP_MS, WIN_MS, trial_windows
-from .features import window_features
+from .dataset import STEP_MS, trial_windows
+from .features import tdpsd_features, window_features
+
+# Defaults chosen by scripts/08_sweep.py (2026-11-16): TD + TD-PSD features on 200 ms windows,
+# SVM with a smoother kernel (gamma 0.003) and LDA with shrinkage. See the sweep for numbers.
+FEATURE_SETS = {
+    "td": lambda w: window_features(w),
+    "td_tdpsd": lambda w: np.hstack([window_features(w), tdpsd_features(w)]),
+}
+DEFAULT_FEATURES, DEFAULT_WIN_MS = "td_tdpsd", 200
 
 MODELS = {
-    "svm": lambda: make_pipeline(StandardScaler(),
-                                 SVC(kernel="rbf", C=10, class_weight="balanced", probability=True)),
-    "lda": lambda: LinearDiscriminantAnalysis(),
+    "svm": lambda: make_pipeline(StandardScaler(), SVC(kernel="rbf", C=10, gamma=0.003,
+                                                       class_weight="balanced", probability=True)),
+    "lda": lambda: make_pipeline(StandardScaler(),
+                                 LinearDiscriminantAnalysis(solver="lsqr", shrinkage="auto")),
     "rf": lambda: RandomForestClassifier(n_estimators=200, class_weight="balanced", n_jobs=-1, random_state=0),
 }
 
@@ -30,9 +39,13 @@ class Prediction:
     confidence: float   # model probability of `raw`, 0..1
 
 
-def train(trials, model="svm", merge_wrist=True, keep_posture=False):
-    """Train on recorded trials and return a ready-to-use GestureClassifier."""
-    parts = [trial_windows(t, 1000 * i, keep_posture, merge_wrist, return_scale=True)
+def train(trials, model="svm", merge_wrist=True, keep_posture=False,
+          features=DEFAULT_FEATURES, win_ms=DEFAULT_WIN_MS, **kwargs):
+    """Train on recorded trials and return a ready-to-use GestureClassifier.
+    Extra kwargs (vote, reject_below) are passed to GestureClassifier."""
+    fn = FEATURE_SETS[features]
+    parts = [trial_windows(t, 1000 * i, keep_posture, merge_wrist, win_ms=win_ms, return_scale=True,
+                           feature_fn=lambda w, Xn: fn(w))
              for i, t in enumerate(trials)]
     names = parts[0][3]
     if any(p[3] != names for p in parts):
@@ -41,7 +54,7 @@ def train(trials, model="svm", merge_wrist=True, keep_posture=False):
     y = np.concatenate([p[1] for p in parts])
     scale = np.mean([p[4] for p in parts], axis=0)
     clf = MODELS[model]().fit(F, y)
-    return GestureClassifier(clf, names, scale, fs=962.963)
+    return GestureClassifier(clf, names, scale, fs=962.963, win_ms=win_ms, features=features, **kwargs)
 
 
 class GestureClassifier:
@@ -54,10 +67,14 @@ class GestureClassifier:
 
     A new prediction is made every step_ms. The smoothed `gesture` is the majority of the
     last `vote` raw predictions, which stops the output flickering between classes.
+    If reject_below > 0, any window whose confidence is below it counts as `reject_as`
+    ("rest" by default), so the hand does nothing when the model is unsure.
     """
 
-    def __init__(self, model, channel_names, scale, fs, win_ms=WIN_MS, step_ms=STEP_MS, vote=8):
+    def __init__(self, model, channel_names, scale, fs, win_ms=DEFAULT_WIN_MS, step_ms=STEP_MS, vote=4,
+                 features=DEFAULT_FEATURES, reject_below=0.0, reject_as="rest"):
         self.model, self.channel_names, self.scale, self.fs = model, list(channel_names), np.asarray(scale), fs
+        self.features, self.reject_below, self.reject_as = features, reject_below, reject_as
         self.win = int(round(fs * win_ms / 1000))
         self.step = int(round(fs * step_ms / 1000))
         self.vote = vote
@@ -99,23 +116,27 @@ class GestureClassifier:
         return self.last
 
     def _classify(self):
-        f = window_features(self._buf.T[None, :, :])
+        f = FEATURE_SETS[self.features](self._buf.T[None, :, :])
         if hasattr(self.model, "predict_proba"):
             p = self.model.predict_proba(f)[0]
             k = int(np.argmax(p))
             raw, conf = self.model.classes_[k], float(p[k])
         else:
             raw, conf = self.model.predict(f)[0], 1.0
-        self._votes.append(raw)
+        self._votes.append(self.reject_as if conf < self.reject_below else raw)
         return Prediction(Counter(self._votes).most_common(1)[0][0], str(raw), conf)
 
     def save(self, path):
         joblib.dump({"model": self.model, "channel_names": self.channel_names, "scale": self.scale,
-                     "fs": self.fs, "win": self.win, "step": self.step, "vote": self.vote}, path)
+                     "fs": self.fs, "win": self.win, "step": self.step, "vote": self.vote,
+                     "features": self.features, "reject_below": self.reject_below,
+                     "reject_as": self.reject_as}, path)
 
     @classmethod
     def load(cls, path):
         d = joblib.load(path)
         fs = d["fs"]
         return cls(d["model"], d["channel_names"], d["scale"], fs,
-                   win_ms=d["win"] * 1000 / fs, step_ms=d["step"] * 1000 / fs, vote=d["vote"])
+                   win_ms=d["win"] * 1000 / fs, step_ms=d["step"] * 1000 / fs, vote=d["vote"],
+                   features=d.get("features", "td"), reject_below=d.get("reject_below", 0.0),
+                   reject_as=d.get("reject_as", "rest"))

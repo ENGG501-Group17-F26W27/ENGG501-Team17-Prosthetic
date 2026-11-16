@@ -16,13 +16,14 @@ WRIST = {"wrist_left": "wrist_left_or_down", "wrist_down": "wrist_left_or_down",
 
 
 def trial_windows(stem, group_offset=0, keep_posture=False, merge_wrist=False,
-                  win_ms=WIN_MS, step_ms=STEP_MS, return_scale=False):
+                  win_ms=WIN_MS, step_ms=STEP_MS, return_scale=False, feature_fn=None):
     """Load data/raw/<stem>.csv and data/labels/<stem>_labels.csv.
 
     Returns (F, y, groups, names): one feature row per window that lies fully inside a
     labelled segment, its label, its segment id (offset by group_offset), and channel names.
     Feature columns are [MAV, WL, ZC, SSC] blocks, each with one column per channel.
     With return_scale=True, the per-channel gain used for normalisation is returned too.
+    feature_fn(windows, Xn) can replace the default Hudgins features.
     """
     rec = load_trigno_csv(f"data/raw/{stem}.csv")
     X, fs, names = emg_all(rec)
@@ -38,7 +39,8 @@ def trial_windows(stem, group_offset=0, keep_posture=False, merge_wrist=False,
         grp[int(s * fs): int(e * fs)] = group_offset + g
     w, starts, win = sliding_windows(Xn, fs, win_ms, step_ms)
     ok = (grp[starts] >= 0) & (grp[starts] == grp[starts + win - 1])  # window inside one segment
-    out = (window_features(w[ok]), lab[starts[ok]].astype(str), grp[starts[ok]], names)
+    feats = window_features(w[ok]) if feature_fn is None else feature_fn(w[ok], Xn)
+    out = (feats, lab[starts[ok]].astype(str), grp[starts[ok]], names)
     return out + (scale,) if return_scale else out
 
 

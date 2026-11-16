@@ -18,13 +18,19 @@ ap.add_argument("--train", nargs="+", default=["Trial_2"])
 ap.add_argument("--test", default="Trial_3")
 ap.add_argument("--model", choices=sorted(MODELS), default="svm")
 ap.add_argument("--load", help="use a saved model instead of training one")
+ap.add_argument("--features", default="td_tdpsd")
+ap.add_argument("--win-ms", type=float, default=200)
+ap.add_argument("--vote", type=int, default=4, help="majority vote over this many predictions")
+ap.add_argument("--reject-below", type=float, default=0.0, help="confidence below this counts as rest")
 ap.add_argument("--chunk-ms", type=float, default=25, help="how much EMG arrives per push")
 ap.add_argument("--no-show", action="store_true")
 args = ap.parse_args()
 if args.no_show:
     matplotlib.use("Agg")
 
-clf = GestureClassifier.load(args.load) if args.load else train(args.train, args.model)
+clf = GestureClassifier.load(args.load) if args.load else train(
+    args.train, args.model, features=args.features, win_ms=args.win_ms,
+    vote=args.vote, reject_below=args.reject_below)
 merge_wrist = any(c.endswith("_or_down") for c in clf.classes)
 
 X, fs, names = emg_all(load_trigno_csv(f"data/raw/{args.test}.csv"))
