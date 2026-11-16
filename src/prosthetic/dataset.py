@@ -16,17 +16,19 @@ WRIST = {"wrist_left": "wrist_left_or_down", "wrist_down": "wrist_left_or_down",
 
 
 def trial_windows(stem, group_offset=0, keep_posture=False, merge_wrist=False,
-                  win_ms=WIN_MS, step_ms=STEP_MS):
+                  win_ms=WIN_MS, step_ms=STEP_MS, return_scale=False):
     """Load data/raw/<stem>.csv and data/labels/<stem>_labels.csv.
 
     Returns (F, y, groups, names): one feature row per window that lies fully inside a
     labelled segment, its label, its segment id (offset by group_offset), and channel names.
     Feature columns are [MAV, WL, ZC, SSC] blocks, each with one column per channel.
+    With return_scale=True, the per-channel gain used for normalisation is returned too.
     """
     rec = load_trigno_csv(f"data/raw/{stem}.csv")
     X, fs, names = emg_all(rec)
     X = preprocess(X, fs)
-    Xn = X / channel_scale(X)       # per-trial gain normalisation
+    scale = channel_scale(X)
+    Xn = X / scale                  # per-trial gain normalisation
     relabel = {**({} if keep_posture else REST), **(WRIST if merge_wrist else {})}
     segs = [(s, e, relabel.get(l, l))
             for s, e, l in read_labels(f"data/labels/{stem}_labels.csv") if l not in DROP]
@@ -36,7 +38,8 @@ def trial_windows(stem, group_offset=0, keep_posture=False, merge_wrist=False,
         grp[int(s * fs): int(e * fs)] = group_offset + g
     w, starts, win = sliding_windows(Xn, fs, win_ms, step_ms)
     ok = (grp[starts] >= 0) & (grp[starts] == grp[starts + win - 1])  # window inside one segment
-    return window_features(w[ok]), lab[starts[ok]].astype(str), grp[starts[ok]], names
+    out = (window_features(w[ok]), lab[starts[ok]].astype(str), grp[starts[ok]], names)
+    return out + (scale,) if return_scale else out
 
 
 def feature_columns(channels, n_channels, n_features=4):
