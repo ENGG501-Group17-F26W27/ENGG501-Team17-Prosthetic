@@ -1,16 +1,19 @@
 start_s,end_s,label
+0.500,3.390,rest_perpendicular
 3.690,4.192,grasp
 4.830,5.478,grasp
 5.868,6.389,grasp
 6.993,7.464,grasp
 8.075,8.813,grasp
 9.181,9.610,grasp
+9.910,13.396,rest_perpendicular
 13.696,14.337,fist
 14.771,15.309,fist
 15.910,16.452,fist
 16.966,17.720,fist
 18.123,18.649,fist
 19.273,19.688,fist
+19.988,23.020,rest_perpendicular
 23.320,23.696,wrist_left
 24.087,24.415,wrist_right
 24.731,25.224,wrist_left
@@ -23,6 +26,9 @@ start_s,end_s,label
 29.855,30.384,wrist_right
 30.485,31.171,wrist_left
 31.417,32.069,wrist_right
+32.369,34.280,rest_perpendicular
+34.580,35.059,pronate
+35.359,37.007,rest_pronated
 37.307,37.763,wrist_down
 37.865,38.414,wrist_up
 38.575,39.074,wrist_down
@@ -35,4 +41,6 @@ start_s,end_s,label
 43.625,44.109,wrist_up
 44.230,44.852,wrist_down
 44.972,45.467,wrist_up
+45.767,48.266,rest_pronated
 48.566,56.680,supinate/pronate
+56.980,60.801,rest_pronated

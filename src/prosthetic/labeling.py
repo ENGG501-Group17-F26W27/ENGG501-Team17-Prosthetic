@@ -167,3 +167,30 @@ def rotation_blocks(rec, speed_thr=100.0, min_gap_s=2.0):
         else:
             out.append([x, x])
     return [(float(s), float(e)) for s, e in out]
+
+
+def find_single_rotation(rec, after_s, before_s, speed_thr=40.0):
+    """The one-off "pronate and rest" movement: the longest stretch of fast gyro
+    rotation between two blocks (after_s..before_s). Returns (start, end) or None."""
+    cands = [(s, e) for s, e in rotation_blocks(rec, speed_thr, min_gap_s=0.3)
+             if after_s < s and e < before_s]
+    return max(cands, key=lambda r: r[1] - r[0]) if cands else None
+
+
+def label_rests(segs, duration_s, pronated_from_s=None, guard_s=0.3, min_len_s=1.5, start_s=0.5):
+    """Label the quiet gaps between movements as rest.
+
+    Only gaps of at least min_len_s (after trimming guard_s off both ends) count, so the
+    short pauses between repetitions inside a block are left unlabelled. Rests before
+    pronated_from_s are "rest_perpendicular", rests after it are "rest_pronated".
+    """
+    edges = [(start_s - guard_s, start_s - guard_s)] + sorted((s, e) for s, e, _ in segs) \
+        + [(duration_s, duration_s)]
+    rests = []
+    for (_, e0), (s1, _) in zip(edges, edges[1:]):
+        a, b = e0 + guard_s, s1 - guard_s
+        if b - a < min_len_s:
+            continue
+        pronated = pronated_from_s is not None and a >= pronated_from_s
+        rests.append((a, b, "rest_pronated" if pronated else "rest_perpendicular"))
+    return rests

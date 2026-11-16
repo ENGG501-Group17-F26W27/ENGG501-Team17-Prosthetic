@@ -10,7 +10,8 @@ from scipy.ndimage import uniform_filter1d
 from prosthetic.delsys_csv import emg_all, load_trigno_csv
 from prosthetic.features import preprocess
 from prosthetic.labeling import (BLOCKS_TRIAL2, BLOCKS_TRIAL3, activity_level, detect_bursts,
-                                 label_by_blocks, rotation_blocks, write_labels)
+                                 find_single_rotation, label_by_blocks, label_rests,
+                                 rotation_blocks, write_labels)
 
 PROTOCOLS = {"Trial_2": BLOCKS_TRIAL2, "Trial_3": BLOCKS_TRIAL3}
 
@@ -41,6 +42,21 @@ for s, e in rot:
         segs.append((s, e, "supinate/pronate"))
         report.append(f"{'supinate/pronate (gyro)':<28} {s:6.1f}-{e:6.1f} s")
 
+# The single "pronate and rest" sits between the left/right and down/up wrist blocks
+lr_end = max((e for _, e, l in segs if l in ("wrist_left", "wrist_right", "wrist_left/wrist_right")), default=None)
+du_start = min((s for s, _, l in segs if l in ("wrist_down", "wrist_up", "wrist_down/wrist_up")), default=None)
+pron = find_single_rotation(rec, lr_end, du_start) if lr_end and du_start else None
+if pron:
+    segs.append((*pron, "pronate"))
+    report.append(f"{'pronate (gyro)':<28} {pron[0]:6.1f}-{pron[1]:6.1f} s")
+else:
+    report.append("pronate: not found between the wrist blocks")
+
+rests = label_rests(segs, len(X) / fs, pronated_from_s=pron[1] if pron else None)
+segs += rests
+report.append(f"{'rest':<28} {len(rests)} periods, {sum(e - s for s, e, _ in rests):.1f} s in total "
+              f"({sum(l == 'rest_pronated' for *_, l in rests)} pronated)")
+
 print(f"{stem}: {len(X)/fs:.1f} s, {X.shape[1]} EMG channels at {fs:.1f} Hz, {len(bursts)} bursts")
 print("\n".join(report))
 
@@ -65,7 +81,7 @@ ax[2].plot(t, act, lw=0.7); ax[2].axhline(args.thr, color="r", ls="--")
 ax[2].set_ylabel("activity level"); ax[2].set_xlabel("time (s)")
 for s, e, lab in segs:
     for a in ax:
-        a.axvspan(s, e, color="tab:orange", alpha=0.2)
+        a.axvspan(s, e, color="tab:green" if lab.startswith("rest") else "tab:orange", alpha=0.2)
     ax[2].text((s + e) / 2, 1.3, lab.replace("wrist_", "").replace("_", " "), ha="center", fontsize=6, rotation=60)
 for a in ax:
     a.grid(True, alpha=0.3)
