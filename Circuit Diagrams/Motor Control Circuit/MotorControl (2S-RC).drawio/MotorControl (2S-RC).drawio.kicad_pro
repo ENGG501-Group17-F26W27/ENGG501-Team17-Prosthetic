@@ -274,7 +274,7 @@
       "internal_id": "",
       "mfg": "",
       "mpn": "",
-      "sch_revision": ""
+      "sch_revision": "1.1.1"
     },
     "layer_pairs": [],
     "layer_presets": [],
@@ -502,7 +502,7 @@
       "no_connect_dangling": "warning",
       "pin_not_connected": "error",
       "pin_not_driven": "error",
-      "pin_to_pin": "warning",
+      "pin_to_pin": "error",
       "power_pin_not_driven": "error",
       "same_local_global_label": "warning",
       "same_local_global_power": "warning",
@@ -525,7 +525,7 @@
     "pinned_symbol_libs": []
   },
   "meta": {
-    "filename": "project.kicad_pro",
+    "filename": "MotorControl (2S-RC).drawio.kicad_pro",
     "version": 3
   },
   "net_settings": {
@@ -647,7 +647,7 @@
       "default_text_size": 50.0,
       "default_wire_thickness": 6.0,
       "field_names": [],
-      "hop_over_size_choice": 0,
+      "hop_over_size_choice": 2,
       "intersheets_ref_own_page": false,
       "intersheets_ref_prefix": "",
       "intersheets_ref_short": false,
@@ -684,18 +684,18 @@
     "subpart_id_separator": 0,
     "top_level_sheets": [
       {
-        "filename": "project.kicad_sch",
-        "name": "project",
+        "filename": "MotorControl (2S-RC).drawio.kicad_sch",
+        "name": "MotorControl (2S-RC).drawio",
         "uuid": "0d35483a-0b12-46cc-b9f2-896fd6831779"
       }
     ],
-    "used_designators": "A1,BT1,D1,F1,M1-5,Q1,R1-2,SW1-2,U1-3",
+    "used_designators": "#PWR1,A1,BT1,D1,F1,M1-5,Q1,R1-2,SW1-2,U1-3",
     "variants": []
   },
   "sheets": [
     [
       "0d35483a-0b12-46cc-b9f2-896fd6831779",
-      "project"
+      "MotorControl (2S-RC).drawio"
     ]
   ],
   "text_variables": {},
