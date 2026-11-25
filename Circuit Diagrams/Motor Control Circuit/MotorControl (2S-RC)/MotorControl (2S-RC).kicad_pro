@@ -274,7 +274,7 @@
       "internal_id": "",
       "mfg": "",
       "mpn": "",
-      "sch_revision": "1.1.1"
+      "sch_revision": "1.2.1"
     },
     "layer_pairs": [],
     "layer_presets": [],
@@ -525,7 +525,7 @@
     "pinned_symbol_libs": []
   },
   "meta": {
-    "filename": "MotorControl (2S-RC).drawio.kicad_pro",
+    "filename": "MotorControl (2S-RC).kicad_pro",
     "version": 3
   },
   "net_settings": {
@@ -684,18 +684,18 @@
     "subpart_id_separator": 0,
     "top_level_sheets": [
       {
-        "filename": "MotorControl (2S-RC).drawio.kicad_sch",
-        "name": "MotorControl (2S-RC).drawio",
+        "filename": "MotorControl (2S-RC).kicad_sch",
+        "name": "MotorControl (2S-RC)",
         "uuid": "0d35483a-0b12-46cc-b9f2-896fd6831779"
       }
     ],
-    "used_designators": "#PWR1,A1,BT1,D1,F1,M1-5,Q1,R1-2,SW1-2,U1-3",
+    "used_designators": "#PWR1,A1,BT1,D1,F1,M1-5,Q1,R1-2,SW1-3,U1-3",
     "variants": []
   },
   "sheets": [
     [
       "0d35483a-0b12-46cc-b9f2-896fd6831779",
-      "MotorControl (2S-RC).drawio"
+      "MotorControl (2S-RC)"
     ]
   ],
   "text_variables": {},
