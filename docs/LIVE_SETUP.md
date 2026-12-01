@@ -46,3 +46,17 @@ To try the checker without hardware: `python scripts/11_check_delsys.py --fake`
 - `ScanSensors()` finds previously paired sensors; pairing new ones is done in Trigno
   Discover or the Delsys demo app.
 - The API's EMG units: checked by the gain test above.
+
+## A lab session, start to finish (what works today)
+
+1. **Calibration recording (Trigno Discover):** the wearer does the "short" list (TEST #2) or
+   the "full" list. Export the CSV and save it as e.g. `data/raw/Qasim_cal1.csv`.
+2. **Label it:** `python scripts/03_label_new_trials.py data/raw/Qasim_cal1.csv --protocol short`
+   and look at `figures/Qasim_cal1_blocks.png` to check every block was found.
+3. **Train the wearer's model:** `python scripts/06_train_live_model.py Qasim_cal1 --out data/models/qasim.joblib`
+4. **Close Trigno Discover**, then go live:
+   `python scripts/11_check_delsys.py --delsys-dir <path> --model data/models/qasim.joblib`
+   Do the cued rest / fist / rest and watch the predicted gesture update on screen.
+
+The hand output, the full live loop with logging, and the cue program for measuring live
+accuracy are the next steps on the branch.

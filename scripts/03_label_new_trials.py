@@ -13,7 +13,8 @@ from prosthetic.labeling import (BLOCKS_TRIAL2, BLOCKS_TRIAL3, activity_level, d
                                  find_single_rotation, label_by_blocks, label_rests,
                                  rotation_blocks, write_labels)
 
-PROTOCOLS = {"Trial_2": BLOCKS_TRIAL2, "Trial_3": BLOCKS_TRIAL3}
+PROTOCOLS = {"full": BLOCKS_TRIAL2, "short": BLOCKS_TRIAL3}   # full = Trial_2 list, short = TEST #2
+DEFAULT_PROTOCOL = {"Trial_2": "full", "Trial_3": "short"}
 
 ap = argparse.ArgumentParser()
 ap.add_argument("csv")
@@ -21,18 +22,23 @@ ap.add_argument("--thr", type=float, default=0.25, help="burst threshold on the 
 ap.add_argument("--min-len", type=float, default=0.10)
 ap.add_argument("--min-gap", type=float, default=0.15)
 ap.add_argument("--min-rest", type=float, default=2.0, help="gap (s) that separates protocol blocks")
+ap.add_argument("--protocol", choices=sorted(PROTOCOLS),
+                help="which gesture list was recorded (needed for new recordings)")
 ap.add_argument("--no-show", action="store_true")
 args = ap.parse_args()
 if args.no_show:
     matplotlib.use("Agg")
 
 stem = Path(args.csv).stem
+protocol = args.protocol or DEFAULT_PROTOCOL.get(stem)
+if protocol is None:
+    raise SystemExit("New recording: say which list was done, e.g. --protocol short")
 rec = load_trigno_csv(args.csv)
 X, fs, names = emg_all(rec)
 X = preprocess(X, fs)
 act = activity_level(X, fs)
 bursts = detect_bursts(act, fs, args.thr, args.min_len, args.min_gap)
-segs, report = label_by_blocks(bursts, PROTOCOLS[stem], args.min_rest, X=X, fs=fs)
+segs, report = label_by_blocks(bursts, PROTOCOLS[protocol], args.min_rest, X=X, fs=fs)
 
 # Rotation (pronate / supinate) blocks come from the gyro, after the last EMG block
 rot = [r for r in rotation_blocks(rec) if r[1] - r[0] > 0.3]
