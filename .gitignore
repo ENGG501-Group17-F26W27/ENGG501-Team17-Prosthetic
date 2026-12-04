@@ -9,3 +9,8 @@ data/models/
 __pycache__/
 *.py[cod]
 .DS_Store
+
+# Raw EMG recordings: keep new exports out of git.
+# Files already committed (Trial_1-5, Test Files) stay as samples.
+data/raw/
+*.data
